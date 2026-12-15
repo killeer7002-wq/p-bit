@@ -4,12 +4,49 @@
 Сначала мы измеряем отдельные биты (порог, «температура», скорость, независимость друг от друга), потом
 собираем из них сеть и проверяем, насколько её статистика совпадает с распределением Больцмана.
 
+- [Структура проекта](#структура-проекта)
 - [Установка](#установка)
 - [Измерения: быстрый старт](#измерения-быстрый-старт)
 - [Что измеряется и как читать результат](#что-измеряется-и-как-читать-результат)
 - [Где лежат результаты](#где-лежат-результаты)
-- [Что где лежит в коде](#что-где-лежит-в-коде)
+- [Журнал и логи](#журнал-и-логи)
+- [Свои скрипты обработки](#свои-скрипты-обработки)
+- [Прошивки ESP32](#прошивки-esp32)
 - [Частые проблемы](#частые-проблемы)
+
+---
+
+## Структура проекта
+
+```
+p-bit/
+├── pbit/                  Python-библиотека: всё, что работает на компьютере
+│   ├── cli.py             команды python3 -m pbit … (check, measure, couple, list, journal, run …)
+│   ├── hw/                связь с ESP32 (bench.py) и имитатор стенда (fake.py)
+│   ├── measure/           сценарии съёма: single.py (measure), coupling.py (couple)
+│   ├── analysis/          анализ: single.py, coupling.py
+│   ├── checks.py          маленькие проверки с порогами (✓/✗)
+│   ├── log.py             логирование и журнал запусков
+│   ├── registry.py        реестры data/registry.csv, data/coupling.csv и отчёты
+│   └── paths.py, util.py  пути и мелкие общие функции
+├── scripts/               свои скрипты обработки (_template.py — шаблон, bit_history.py — пример)
+├── theory/                расчёт изинговых весов для факторизатора (к стенду не привязан)
+├── firmware/              все прошивки ESP32: один проект PlatformIO, окружения bench / manual / sweep
+├── tests/                 проверка кода без железа: python3 -m pytest tests/
+├── docs/
+│   ├── guides/            как пользоваться: measurements.md, platformio.md, new_script.md
+│   ├── plans/             планы: experiment_design, hardware_plan, coupling_plan, dac_precision
+│   ├── reports/           отчёты по измерениям
+│   ├── img/               картинки для docs
+│   └── literature_review.md
+├── data/                  результаты (не в git): runs/, coupling/, tmp/, registry.csv, journal.csv, logs/
+├── notes/                 рабочие заметки (не в git)
+├── materials/             статьи, переводы, схемы, презентация (не в git)
+└── tools/wavebench-macos/ отдельное приложение для осциллографа и генератора (свой README)
+```
+
+Правило: **код, который импортируют, — в `pbit/`; код, который запускают один раз или для одной задачи, — в
+`scripts/`; всё, что заливается в ESP32, — в `firmware/`.**
 
 ---
 
@@ -29,11 +66,11 @@ sudo apt install python3-serial python3-numpy python3-scipy python3-matplotlib
 python3 -m venv .venv && . .venv/bin/activate && pip install -r requirements.txt
 ```
 
-Проверка: `python3 -c "import serial, numpy, scipy, matplotlib; print('ok')"`. Если пакета не хватает, `src/pbit.py`
+Проверка: `python3 -c "import serial, numpy, scipy, matplotlib; print('ok')"`. Если пакета не хватает, `python3 -m pbit`
 сам скажет, какого именно и для какого python. Важно, что `python3` в терминале должен быть тем же, куда ставили пакеты:
 `which python3` покажет, какой запускается (в conda это `~/miniconda3/...`, в venv `.venv/bin/python3`).
 
-Для заливки прошивки нужен PlatformIO (`~/.platformio/penv/bin/pio`). Его собственный python для `src/pbit.py`
+Для заливки прошивки нужен PlatformIO (`~/.platformio/penv/bin/pio`). Его собственный python для `python3 -m pbit`
 не подходит: в нём нет numpy.
 
 ---
@@ -53,18 +90,18 @@ python3 -m venv .venv && . .venv/bin/activate && pip install -r requirements.txt
 ### 1. Один раз: залить измерительную прошивку
 
 ```bash
-cd fromesp/bench && pio run -t upload && cd ../..
+cd firmware && pio run -e bench -t upload && cd ..
 ```
 
 Прошивка остаётся в ESP, пока туда не зальют что-то другое. Если между измерениями заливали
-`fromesp/src` или `fromesp/pbit`, залейте `fromesp/bench` заново.
+окружения `manual` или `sweep`, залейте `bench` заново. Подробно про PlatformIO: [docs/guides/platformio.md](docs/guides/platformio.md).
 
 **Перед любым измерением закройте монитор PlatformIO.** Пока он открыт, порт занят, и скрипт об этом скажет.
 
 ### 2. Проверить, что биты живые (5 секунд)
 
 ```bash
-python3 src/pbit.py check
+python3 -m pbit check
 ```
 
 Скрипт печатает долю единиц на каждом выходе при разных кодах ЦАП. У живого бита она идёт от ~1.000 к ~0.000
@@ -76,10 +113,10 @@ python3 src/pbit.py check
 A, вторым на канале B, `-` значит «канал пуст».
 
 ```bash
-python3 src/pbit.py measure 3 7 --quick            # пробно: ~1 мин, ничего не сохраняется
-python3 src/pbit.py measure 3 7 --save             # полный съём ~13 мин, сохранить в общий реестр
-python3 src/pbit.py measure 3 - --save             # один бит на канале A
-python3 src/pbit.py measure 3 7 --save --note "после замены резистора R4"
+python3 -m pbit measure 3 7 --quick            # пробно: ~1 мин, ничего не сохраняется
+python3 -m pbit measure 3 7 --save             # полный съём ~13 мин, сохранить в общий реестр
+python3 -m pbit measure 3 - --save             # один бит на канале A
+python3 -m pbit measure 3 7 --save --note "после замены резистора R4"
 ```
 
 | флаг | что делает |
@@ -89,34 +126,45 @@ python3 src/pbit.py measure 3 7 --save --note "после замены рези�
 | `--quick` | быстрый режим ~1 мин: сигмоида, τ, скорость, корреляция. Без проверки наводок, дрейфа и фильтра PCNT. Можно вместе с `--save` |
 | `--note "…"` | комментарий, попадает в реестр |
 | `--drift-min 10` | сколько минут писать дрейф порога (по умолчанию 5) |
-| `--port /dev/ttyUSB0` | ставится **перед** `measure`: `python3 src/pbit.py --port /dev/ttyUSB0 measure …`. По умолчанию берётся первый найденный порт |
+| `--port /dev/ttyUSB0` | ставится **перед** `measure`: `python3 -m pbit --port /dev/ttyUSB0 measure …`. По умолчанию берётся первый найденный порт |
 
 В конце в терминал выводится сводная таблица, рядом с данными появляются `report.md` и папка `fig/` с графиками.
 
 ### 4. Посмотреть общий реестр
 
 ```bash
-python3 src/pbit.py list               # все сохранённые измерения
-python3 src/pbit.py list --bit 3       # история бита 3 и разброс его параметров между прогонами
+python3 -m pbit list               # все сохранённые измерения
+python3 -m pbit list --bit 3       # история бита 3 и разброс его параметров между прогонами
 ```
 
 ### 5. Прочее
 
 ```bash
-python3 src/pbit.py analyze data/tmp/<папка> --save        # передумали: сохранить пробный прогон в реестр
-python3 src/pbit.py analyze data/runs/<папка>              # пересчитать графики после правки анализа
-python3 src/pbit.py register data/runs/<папка> 3 7         # исправить номера битов у сохранённого прогона
+python3 -m pbit analyze data/tmp/<папка> --save        # передумали: сохранить пробный прогон в реестр
+python3 -m pbit analyze data/runs/<папка>              # пересчитать графики после правки анализа
+python3 -m pbit register data/runs/<папка> 3 7         # исправить номера битов у сохранённого прогона
 ```
 
 Если сохраняете прогон из `data/tmp`, сначала перенесите папку в `data/runs/`, иначе следующий пробный
 запуск её сотрёт.
 
+### 6. Два бита, связанные резистором
+
+```bash
+python3 -m pbit couple 1 2 --R inf --dir AB --vswing 3500 --save     # фон: резистора нет
+python3 -m pbit couple 1 2 --R 470k --dir AB --vswing 3500 --save    # выход A → R → порог B
+python3 -m pbit couple-summary --bits 1 2                            # таблица и график J(1/R)
+python3 -m pbit couple 1 2 --R 330k --sim                            # проверка программы без ESP32
+```
+
+План, схема и формулы: [docs/plans/coupling_plan.md](docs/plans/coupling_plan.md). Все флаги: `python3 -m pbit couple --help`.
+
 ---
 
 ## Что измеряется и как читать результат
 
-Подробно о каждой величине и о типичных ошибках написано в [docs/measurements.md](docs/measurements.md).
-Разобранный пример: [отчёт по первой паре](docs/bench_report_pair1_2026-12-14.md).
+Подробно о каждой величине и о типичных ошибках написано в [docs/guides/measurements.md](docs/guides/measurements.md).
+Разобранный пример: [отчёт по первой паре](docs/reports/bench_report_pair1_2026-12-14.md).
 
 | колонка в реестре | что это | у первой пары |
 |---|---|---|
@@ -155,13 +203,20 @@ python3 src/pbit.py register data/runs/<папка> 3 7         # исправи
 ```
 data/                         # в .gitignore: в git не попадает, бэкапьте отдельно
 ├── registry.csv              # ОБЩИЙ РЕЕСТР: строка на каждый бит в каждом сохранённом прогоне
-├── runs/                     # сохранённые прогоны (--save), никогда не перезаписываются
+├── coupling.csv              # реестр прогонов связи через резистор
+├── journal.csv               # ЖУРНАЛ: строка на каждый запуск любой команды или скрипта
+├── logs/2026-12-15.log       # весь вывод терминала за день
+├── runs/                     # сохранённые прогоны measure --save, никогда не перезаписываются
 │   └── 2026-12-14_1535_A1_B2/
 │       ├── report.md         # краткий отчёт с таблицей и графиками
 │       ├── fig/*.png
 │       ├── results.json      # все посчитанные числа
-│       ├── meta.json         # номера битов, режим, дата, комментарий
+│       ├── checks.json       # итог проверок (✓/✗)
+│       ├── meta.json         # номера битов, режим, дата, комментарий + provenance (команда, git, прошивка)
+│       ├── run.log           # вывод этого прогона
 │       └── *.json, *.npy     # сырые данные (развёртки, записи выходов)
+├── coupling/                 # сохранённые прогоны couple --save
+├── analysis/<скрипт>/        # результаты своих скриптов из scripts/
 └── tmp/                      # последний пробный прогон, затирается при следующем
 ```
 
@@ -171,18 +226,53 @@ data/                         # в .gitignore: в git не попадает, б�
 
 ---
 
-## Что где лежит в коде
+## Журнал и логи
 
-### Измерения (то, чем пользоваться)
+Каждый запуск `python3 -m pbit …` и любого скрипта из `scripts/` записывается сам, ничего включать не надо:
 
-| файл | что делает |
-|---|---|
-| `src/pbit.py` | **точка входа**: `check`, `measure`, `list`, `analyze`, `register`. Реестр и короткие отчёты |
-| `src/bench_measure.py` | обмен с прошивкой (класс `Bench`) и сценарий съёма `measure()`; режимы `quick` и `full` задаются в словаре `PLANS` |
-| `src/bench_analyze.py` | весь анализ: подгонка сигмоиды, τ, времена пребывания, опрос против PCNT, корреляции, когерентность, дрейф, графики |
-| `fromesp/bench/` | **измерительная прошивка ESP32** (PlatformIO). Команды по USB, 921600 бод — см. ниже |
+- строка в **`data/journal.csv`**: когда, какая команда, биты, итог (`ok` / `ошибка: …` / `прерван (Ctrl+C)`),
+  сколько длилось, где результат, главные числа и итог проверок;
+- весь вывод терминала — в **`data/logs/<дата>.log`** и в **`run.log`** в папке прогона;
+- в **`meta.json`** прогона раздел `provenance`: точная команда, git-коммит (с пометкой `+правки`, если код был
+  изменён и не закоммичен), версия прошивки, версии python и библиотек.
 
-Команды прошивки `fromesp/bench` (их можно набирать и руками в `pio device monitor -b 921600`):
+```bash
+python3 -m pbit journal                 # последние 20 запусков
+python3 -m pbit journal --bit 3         # всё, что делали с битом 3
+python3 -m pbit journal --cmd measure -n 50
+```
+
+После `measure` и `couple` автоматически идут **проверки** из `pbit/checks.py` (бит переключается, τ в разумных
+пределах, дрейф < 25 % V_T, |ρ| < 2σ, пороги пары близки …). Они печатаются в конце как ✓/✗, пишутся в
+`checks.json` и в журнал. Проваленная проверка ничего не останавливает: это подсказка, на что смотреть.
+
+---
+
+## Свои скрипты обработки
+
+```bash
+cp scripts/_template.py scripts/my_script.py     # шаблон: логи, журнал и проверки уже подключены
+python3 -m pbit run                              # список скриптов с описаниями
+python3 -m pbit run my_script --bit 3            # запуск
+```
+
+Пример готового скрипта: `python3 -m pbit run bit_history 1` — история V₀, V_T, τ бита 1 по реестру с графиком.
+Что есть в библиотеке и как добавить новую проверку: [docs/guides/new_script.md](docs/guides/new_script.md).
+
+---
+
+## Прошивки ESP32
+
+Все прошивки — один проект PlatformIO в `firmware/`, по окружению на прошивку. Пины описаны один раз в
+`firmware/lib/PbitHw/src/PbitHw.h`. Подробное руководство: [docs/guides/platformio.md](docs/guides/platformio.md).
+
+| окружение | файл | что делает | залить |
+|---|---|---|---|
+| `bench` | `firmware/src/bench/main.cpp` | **измерительная прошивка** для `python3 -m pbit`, команды по USB, 921600 бод | `cd firmware && pio run -e bench -t upload` |
+| `manual` | `firmware/src/manual/main.cpp` | один бит: ЦАП GPIO25 клавишами `+`/`-`, печать АЦП GPIO34 | `pio run -e manual -t upload -t monitor` |
+| `sweep` | `firmware/src/sweep/main.cpp` | ранний скетч: развёртка обоих ЦАП 100…160, P1/P2 в монитор | `pio run -e sweep -t upload -t monitor` |
+
+Команды прошивки `bench` (их можно набирать и руками в `pio device monitor -b 921600`):
 
 | команда | ответ |
 |---|---|
@@ -192,21 +282,13 @@ data/                         # в .gitignore: в git не попадает, б�
 | `pc ms` | только аппаратный счёт фронтов PCNT за ms миллисекунд |
 | `filt ns` | фильтр коротких импульсов PCNT (0 — выкл., максимум ≈ 12 700 нс) |
 | `vd 1 n` | напряжение на выводах ЦАП через встроенный АЦП того же вывода (среднее n отсчётов) |
+| `ver` | версия прошивки, `VER bench 2` (старая прошивка ответит `ERR`, это не страшно) |
 | `ping` | `PONG` |
 
-### Остальное в репозитории
-
-| путь | что это |
-|---|---|
-| `fromesp/src/main.cpp` | ранний простой скетч Бена: развёртка обоих ЦАП 100…160, вывод P1/P2 в монитор (115200 бод) |
-| `fromesp/pbit/` | скетч для одного бита: ручная подстройка ЦАП `+`/`-` и чтение АЦП GPIO34 (для схемы точного ЦАП из `docs/dac_precision.md`) |
-| `src/fit_sigmoid.py` | подгонка сигмоиды по логу команды `sweep` из схемы точного ЦАП (`docs/dac_precision.md`). Для нынешнего стенда не нужен, его заменяет `bench_analyze.py` |
-| `src/weights.py`, `src/fixed_analog.py`, `src/windowed_analog.py` | расчёт изинговых весов J, h для факторизатора на p-битах (будущая сеть). Проверка: `python3 src/fixed_analog.py --verify` |
-| `wavebench-macos/` | отдельное приложение для управления осциллографом и генератором по USB (свой README) |
-| `docs/measurements.md` | что означает каждая измеряемая величина, как её мерить и где ошибаются |
-| `docs/experiment_design.md`, `docs/hardware_plan.md` | план экспериментов и железа |
-| `docs/dac_precision.md` | схема точной подстройки напряжения (шаг 0.42 мВ) на одном бите |
-| `docs/bench_report_pair1_2026-12-14.md` | подробный отчёт по первой паре битов |
+Остальное: `scripts/fit_sigmoid_log.py` — подгонка сигмоиды по логу старой прошивки точного ЦАП
+([docs/plans/dac_precision.md](docs/plans/dac_precision.md)); `theory/weights.py`, `theory/fixed_analog.py`,
+`theory/windowed_analog.py` — изинговые веса J, h для факторизатора на p-битах (проверка:
+`python3 theory/fixed_analog.py --verify`).
 
 ---
 
@@ -215,8 +297,10 @@ data/                         # в .gitignore: в git не попадает, б�
 | симптом | причина и что делать |
 |---|---|
 | `Порт /dev/ttyUSB1 занят` | открыт монитор PlatformIO или другой скрипт. Закройте его. Кто держит порт: `fuser -v /dev/ttyUSB1` |
-| `не отвечает прошивка стенда` | в ESP другая прошивка. Залейте: `cd fromesp/bench && pio run -t upload` |
+| `не отвечает прошивка стенда` | в ESP другая прошивка. Залейте: `cd firmware && pio run -e bench -t upload` |
 | `ВНИМАНИЕ: канал B не проходит от 0 до 1` | бит на этом канале не подключён, не запитан или его порог вне шкалы ЦАП (0…3.1 В). Если канал пуст специально, укажите `-`. Съём можно прервать Ctrl+C и сначала прогнать `check` (5 с). Если дать съёму дойти до конца, второй бит посчитается нормально, а залипший попадёт в реестр с пометкой «НЕ ПЕРЕКЛЮЧАЕТСЯ» |
 | у пустого канала странные числа | номер `-` убирает канал из реестра и отчёта. Сырые данные с плавающего входа просто игнорируются |
 | `ModuleNotFoundError: No module named 'serial'` (или numpy и т.п.) | в том python3, который запускается, нет пакетов. См. [Установка](#установка): `python3 -m pip install -r requirements.txt` или `sudo apt install python3-serial ...` |
 | `pio: command not found` | используйте полный путь: `~/.platformio/penv/bin/pio` |
+| `No module named pbit` | команду надо запускать из корня проекта (там, где лежит папка `pbit/`) |
+| привычное `python3 src/pbit.py …` | пока работает и перенаправляет на `python3 -m pbit …` |
