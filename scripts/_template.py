@@ -15,7 +15,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__)))) 
 from pbit import checks, registry               # noqa: E402
 from pbit.log import experiment                 # noqa: E402
 from pbit.paths import DATA                     # noqa: E402
-
+#include "soc/gpio_reg.h"
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])

@@ -1,0 +1,3 @@
+[submodule "tools/breadboard"]
+	path = tools/breadboard
+	url = git@github.com:killeer7002-wq/breadbords.git
