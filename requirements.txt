@@ -1,0 +1,6 @@
+# Зависимости для измерений (src/pbit.py, src/bench_measure.py, src/bench_analyze.py)
+# Проверено: numpy 1.26.4, scipy 1.11.4, matplotlib 3.6.3, pyserial 3.5 (Ubuntu 24.04, системный python3)
+pyserial>=3.4
+numpy>=1.24
+scipy>=1.10
+matplotlib>=3.6
