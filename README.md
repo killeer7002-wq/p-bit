@@ -33,7 +33,7 @@ p-bit/
 ├── theory/                расчёт изинговых весов для факторизатора (к стенду не привязан)
 ├── firmware/              все прошивки ESP32: один проект PlatformIO, окружения bench / manual / sweep
 ├── tests/                 проверка кода без железа: python3 -m pytest tests/
-├── env.sh                 source env.sh → короткая команда pbit и правильный pio
+├── env.sh                 source env.sh → команда pbit, подсказки по Tab, правильный pio
 ├── docs/
 │   ├── guides/            как пользоваться: measurements.md, platformio.md, new_script.md
 │   ├── plans/             планы: experiment_design, hardware_plan, coupling_plan, dac_precision
@@ -74,17 +74,20 @@ python3 -m venv .venv && . .venv/bin/activate && pip install -r requirements.txt
 Для заливки прошивки нужен PlatformIO (`~/.platformio/penv/bin/pio`). Его собственный python для `python3 -m pbit`
 не подходит: в нём нет numpy.
 
-### Короткая команда `pbit` и правильный `pio`
+### Окружение проекта: команда `pbit`, подсказки по Tab и правильный `pio`
+
+Перед работой с проектом подключите окружение в терминале (только в этом терминале, система не меняется):
 
 ```bash
-source ~/p-bit/env.sh                                  # в текущем терминале
-echo 'source /home/egor/p-bit/env.sh' >> ~/.bashrc     # один раз: чтобы было в каждом новом терминале
+source ~/p-bit/env.sh          # в начале строки появится (pbit)
+pbit <Tab><Tab>                # подсказки: команды, флаги, номера битов из реестра, папки, скрипты
+pbit_off                       # выключить, не закрывая терминал
 ```
 
-После этого вместо `python3 -m pbit measure 3 7` можно писать просто **`pbit measure 3 7`**, из любой папки.
-Заодно `pio` начинает указывать на свежий PlatformIO из `~/.platformio/penv/bin`, а не на старый 4.3.4 из apt
-(`/usr/bin/pio`), который падает с `AttributeError: ... 'resultcallback'`. Проверка: `which pio` должен показать
-`~/.platformio/penv/bin/pio`. Старый можно вовсе удалить: `sudo apt remove platformio`.
+После этого вместо `python3 -m pbit measure 3 7` можно писать просто **`pbit measure 3 7`**, из любой папки, а `cdp`
+переходит в корень проекта. Заодно `pio` в этом терминале указывает на свежий PlatformIO из
+`~/.platformio/penv/bin`, а не на старый 4.3.4 из apt (`/usr/bin/pio`), который падает с
+`AttributeError: ... 'resultcallback'`. Старый можно вовсе удалить: `sudo apt remove platformio`.
 
 Ниже везде написано `python3 -m pbit …`; с `env.sh` это то же самое, что `pbit …`.
 

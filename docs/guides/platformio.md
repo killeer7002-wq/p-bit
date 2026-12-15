@@ -157,7 +157,7 @@ Arduino 2.x) она **не соберётся**. Закреплённая вер
 ## 5. Команды на каждый день
 
 Все команды запускаются **из папки, где лежит `platformio.ini`**. Если `pio` не находится, используйте полный путь
-`~/.platformio/penv/bin/pio` или подключите окружение проекта: `source ~/p-bit/env.sh` (оно ставит этот `pio` первым в PATH).
+`~/.platformio/penv/bin/pio` или подключите окружение проекта: `source ~/p-bit/env.sh` (в этом терминале оно ставит этот `pio` первым в PATH).
 
 > **Важно: у вас два PlatformIO.** `/usr/bin/pio` — старый 4.3.4 из apt, с новым Python он падает с
 > `AttributeError: 'PlatformioCLI' object has no attribute 'resultcallback'`. Рабочий — `~/.platformio/penv/bin/pio`
