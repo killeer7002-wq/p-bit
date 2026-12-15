@@ -33,6 +33,7 @@ p-bit/
 ├── theory/                расчёт изинговых весов для факторизатора (к стенду не привязан)
 ├── firmware/              все прошивки ESP32: один проект PlatformIO, окружения bench / manual / sweep
 ├── tests/                 проверка кода без железа: python3 -m pytest tests/
+├── env.sh                 source env.sh → короткая команда pbit и правильный pio
 ├── docs/
 │   ├── guides/            как пользоваться: measurements.md, platformio.md, new_script.md
 │   ├── plans/             планы: experiment_design, hardware_plan, coupling_plan, dac_precision
@@ -72,6 +73,20 @@ python3 -m venv .venv && . .venv/bin/activate && pip install -r requirements.txt
 
 Для заливки прошивки нужен PlatformIO (`~/.platformio/penv/bin/pio`). Его собственный python для `python3 -m pbit`
 не подходит: в нём нет numpy.
+
+### Короткая команда `pbit` и правильный `pio`
+
+```bash
+source ~/p-bit/env.sh                                  # в текущем терминале
+echo 'source /home/egor/p-bit/env.sh' >> ~/.bashrc     # один раз: чтобы было в каждом новом терминале
+```
+
+После этого вместо `python3 -m pbit measure 3 7` можно писать просто **`pbit measure 3 7`**, из любой папки.
+Заодно `pio` начинает указывать на свежий PlatformIO из `~/.platformio/penv/bin`, а не на старый 4.3.4 из apt
+(`/usr/bin/pio`), который падает с `AttributeError: ... 'resultcallback'`. Проверка: `which pio` должен показать
+`~/.platformio/penv/bin/pio`. Старый можно вовсе удалить: `sudo apt remove platformio`.
+
+Ниже везде написано `python3 -m pbit …`; с `env.sh` это то же самое, что `pbit …`.
 
 ---
 
@@ -301,6 +316,8 @@ python3 -m pbit run my_script --bit 3            # запуск
 | `ВНИМАНИЕ: канал B не проходит от 0 до 1` | бит на этом канале не подключён, не запитан или его порог вне шкалы ЦАП (0…3.1 В). Если канал пуст специально, укажите `-`. Съём можно прервать Ctrl+C и сначала прогнать `check` (5 с). Если дать съёму дойти до конца, второй бит посчитается нормально, а залипший попадёт в реестр с пометкой «НЕ ПЕРЕКЛЮЧАЕТСЯ» |
 | у пустого канала странные числа | номер `-` убирает канал из реестра и отчёта. Сырые данные с плавающего входа просто игнорируются |
 | `ModuleNotFoundError: No module named 'serial'` (или numpy и т.п.) | в том python3, который запускается, нет пакетов. См. [Установка](#установка): `python3 -m pip install -r requirements.txt` или `sudo apt install python3-serial ...` |
-| `pio: command not found` | используйте полный путь: `~/.platformio/penv/bin/pio` |
+| `pio: command not found` | `source env.sh` или полный путь: `~/.platformio/penv/bin/pio` |
+| `pio` падает с `AttributeError: 'PlatformioCLI' object has no attribute 'resultcallback'` | это старый PlatformIO 4.3.4 из apt (`/usr/bin/pio`). `source env.sh` (ставит нужный `pio` первым) или `sudo apt remove platformio` |
+| `pbit: command not found` | не подключён `env.sh`: `source ~/p-bit/env.sh` |
 | `No module named pbit` | команду надо запускать из корня проекта (там, где лежит папка `pbit/`) |
 | привычное `python3 src/pbit.py …` | пока работает и перенаправляет на `python3 -m pbit …` |

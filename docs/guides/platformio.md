@@ -157,7 +157,11 @@ Arduino 2.x) она **не соберётся**. Закреплённая вер
 ## 5. Команды на каждый день
 
 Все команды запускаются **из папки, где лежит `platformio.ini`**. Если `pio` не находится, используйте полный путь
-`~/.platformio/penv/bin/pio` или добавьте в `~/.bashrc` строку `export PATH="$PATH:$HOME/.platformio/penv/bin"`.
+`~/.platformio/penv/bin/pio` или подключите окружение проекта: `source ~/p-bit/env.sh` (оно ставит этот `pio` первым в PATH).
+
+> **Важно: у вас два PlatformIO.** `/usr/bin/pio` — старый 4.3.4 из apt, с новым Python он падает с
+> `AttributeError: 'PlatformioCLI' object has no attribute 'resultcallback'`. Рабочий — `~/.platformio/penv/bin/pio`
+> (его ставит VS Code). Какой запускается, показывает `which pio`. Старый лучше удалить: `sudo apt remove platformio`.
 
 | команда | что делает |
 |---|---|
@@ -187,11 +191,11 @@ Arduino 2.x) она **не соберётся**. Закреплённая вер
 
 Вариант A — VS Code: установить расширение **PlatformIO IDE**. Оно само поставит `pio` в `~/.platformio/penv/`.
 
-Вариант B — только терминал:
+Вариант B — только терминал (не ставьте PlatformIO через `apt install platformio`: там древняя версия 4.3.4):
 ```bash
 curl -fsSL -o get-platformio.py https://raw.githubusercontent.com/platformio/platformio-core-installer/master/get-platformio.py
 python3 get-platformio.py
-echo 'export PATH="$PATH:$HOME/.platformio/penv/bin"' >> ~/.bashrc && source ~/.bashrc
+echo 'export PATH="$HOME/.platformio/penv/bin:$PATH"' >> ~/.bashrc && source ~/.bashrc   # в НАЧАЛО PATH
 ```
 
 ### Доступ к USB-порту (один раз)
@@ -293,7 +297,8 @@ int main() { UNITY_BEGIN(); RUN_TEST(test_parse_set); return UNITY_END(); }
 
 | симптом | что делать |
 |---|---|
-| `pio: command not found` | `~/.platformio/penv/bin/pio` или добавить в PATH (раздел 5) |
+| `pio: command not found` | `~/.platformio/penv/bin/pio` или `source ~/p-bit/env.sh` (раздел 5) |
+| `AttributeError: … 'resultcallback'` | запускается старый `/usr/bin/pio` из apt; `source ~/p-bit/env.sh` или `sudo apt remove platformio` |
 | `Permission denied: /dev/ttyUSB0` | группа `dialout` и перелогиниться (раздел 6) |
 | `Could not open port … busy` | закрыть монитор PlatformIO или Python-скрипт: `fuser -v /dev/ttyUSB0` |
 | `Failed to connect to ESP32: Wrong boot mode` | зажать кнопку **BOOT** на плате, пока идёт `Connecting....` |
