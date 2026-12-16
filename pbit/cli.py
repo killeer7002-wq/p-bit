@@ -10,7 +10,7 @@
   python3 -m pbit register <папка> 3 7       занести старый прогон в реестр под номерами битов
 
 Пара, связанная резистором (docs/plans/coupling_plan.md):
-  python3 -m pbit couple 3 7 --R 100k --Rs 10k --dir AB --vswing 3500 --save
+  python3 -m pbit couple 1 2 --R 100k --dir AB --vswing 3500 --save   (схема two_pbits: A=PBI2 бит 1, B=PBI1 бит 2)
   python3 -m pbit couple 3 7 --R inf --save  та же пара без резистора: паразитный фон J_par
   python3 -m pbit couple-analyze <папка>     пересчитать один прогон связи
   python3 -m pbit couple-summary [--bits 3 7] сводка J(R) по всем сохранённым прогонам связи
@@ -157,7 +157,8 @@ def coupling_finish(D, save, ex):
     row = coupling.summary_row(D, ROOT)
     print()
     registry.print_rows([row], cols=("run", "R_c", "dir", "J_clamp_BA", "J_theory_BA", "J_clamp_AB", "J_theory_AB",
-                                     "J_eff", "dJ_eff", "J_inst", "eta", "xc_peak_lag_us"))
+                                     "J_eff", "dJ_eff", "J_inst", "eta", "xc_peak_lag_us",
+                                     "J_eff_lag", "dJ_eff_lag", "J_lag_gain", "dJ_lag_gain"))
     res = checks.for_coupling_run(row)
     print()
     checks.report(res)
@@ -185,14 +186,16 @@ def cmd_couple(a, ex):
         shutil.rmtree(D, ignore_errors=True)
     if a.sim:
         from pbit.hw.fake import FakeBench
-        b = FakeBench(Rc, R_s=Rs or 10e3, direction=a.dir, vswing=a.vswing or 3500.0, J_par=a.sim_jpar, eta=a.sim_eta)
+        b = FakeBench(Rc, R_s=Rs or 10e3, R_out=parse_ohm(a.Rout), node=a.node, direction=a.dir, vswing=a.vswing or 3500.0, J_par=a.sim_jpar, eta=a.sim_eta)
         b.fw_version = ex.fw = "имитатор"
     else:
         b = connect(a, ex)
     ex.set_dir(D)
-    meta = dict(bit_A=a.bitA, bit_B=a.bitB, R_c=Rc, R_s=Rs, dir=a.dir, vswing_mV=a.vswing, note=a.note,
+    meta = dict(bit_A=a.bitA, bit_B=a.bitB, R_c=Rc, R_s=Rs, R_out=parse_ohm(a.Rout), node=a.node, dir=a.dir, vswing_mV=a.vswing, note=a.note,
                 grid=False if a.no_grid else None, sim=a.sim,
-                wiring=f"dir={a.dir}: выход источника → R_c → узел порога мишени; ЦАП мишени → R_s → тот же узел")
+                wiring=(f"dir={a.dir}, node=sig: выход источника → R_out → R_c → вход шума (+) компаратора мишени, "
+                        "шум мишени → R_s → тот же вход; ЦАП → порог (−)") if a.node == "sig" else
+                       f"dir={a.dir}, node=th: выход источника → R_out → R_c → узел порога мишени; ЦАП мишени → R_s → тот же узел")
     print(f"Связь через R_c = {fmt_ohm(Rc)}, направление {a.dir}, режим {'quick' if a.quick else 'full'}: {rel(D)}")
     coupling.measure_pair(b, D, "quick" if a.quick else "full", meta, log=ex.log)
     coupling_finish(D, a.save and not a.sim, ex)
@@ -216,9 +219,9 @@ def cmd_couple_summary(a, ex):
     registry.print_rows([coupling.summary_row(d, ROOT) for d in dirs],
                         cols=("run", "R_c", "dir", "J_clamp_BA", "J_theory_BA", "J_clamp_AB", "J_eff", "dJ_eff", "J_inst", "eta"))
     for tgt, r in (res or {}).items():
-        print(f"мишень {tgt}: ΔV0 = ({r['slope_mV_kOhm']:+.0f} ± {r['dslope']:.0f}) мВ·кОм / R_c {r['offset_mV']:+.1f} мВ"
-              + (f", R_s' = {r['Rs_eff_kOhm']:.2f} кОм" if r.get("Rs_eff_kOhm") else ""))
-        ex.result(**{f"slope_{tgt}": f"{r['slope_mV_kOhm']:+.0f}±{r['dslope']:.0f}"})
+        print(f"мишень {tgt}: ΔV0 = ({r['slope_mV']:+.0f} ± {r['dslope']:.0f}) мВ · g {r['offset_mV']:+.1f} мВ"
+              + (f", эффективный размах / измеренный = {r['ratio_to_vswing']:.3f}" if r.get("ratio_to_vswing") else ""))
+        ex.result(**{f"slope_{tgt}": f"{r['slope_mV']:+.0f}±{r['dslope']:.0f}"})
     print(f"Сводка: {rel(os.path.join(out, 'summary.md'))}")
 
 
@@ -289,8 +292,14 @@ def build_parser():
     p = sp.add_parser("list", help="реестр измерений"); p.add_argument("--bit", default=None); p.set_defaults(f=cmd_list, nolog=True)
     p = sp.add_parser("couple", help="пара, связанная резистором (docs/plans/coupling_plan.md)")
     p.add_argument("bitA"); p.add_argument("bitB")
-    p.add_argument("--R", required=True, help="резистор связи R_c: 100k, 1M, 47000; inf — без резистора (фон)")
-    p.add_argument("--Rs", default="10k", help="резистор между ЦАП и узлом порога мишени (по умолчанию 10k; 0 — нет)")
+    p.add_argument("--R", required=True, help="резистор связи R_c (в схеме two_pbits — R1 на плате links, 100k); inf — без резистора (фон)")
+    p.add_argument("--node", default="sig", choices=["sig", "th"],
+                   help="sig (по умолчанию, схема two_pbits, вариант v1/pos1): связь на вход шума (+) компаратора мишени, J > 0; "
+                        "th (схема two_pbits_neg, вариант neg1/neg2): связь на пороговый (−) вход, J < 0")
+    p.add_argument("--Rs", default="10k", help="sig: резистор от усилителя шума к входу компаратора (R10 = 10k); "
+                                               "th: резистор от ЦАП к узлу порога. По умолчанию 10k")
+    p.add_argument("--Rout", default="0", help="резистор между выходом компаратора источника и R_c: 0, если связь берётся "
+                                                "с OUT'1/OUT'2 (как в схемах two_pbits); 10k, если с OUT1/OUT2 (через R14)")
     p.add_argument("--dir", default="AB", choices=["AB", "BA", "both"],
                    help="AB: выход A → R → порог B; BA: наоборот; both: два резистора, связь в обе стороны")
     p.add_argument("--vswing", type=float, default=None, help="размах выхода источника V_OH − V_OL, мВ (мультиметром)")

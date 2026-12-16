@@ -1,13 +1,13 @@
 {
  "format": "pbit-schematic/2",
- "name": "Два однобитных p-бита (блоками) + ESP32",
+ "name": "Рлолжительная связь между 2.1 и 1.2",
  "instances": [
   {
    "id": "ESP",
    "board": "boards/esp32.board.json",
    "position": [
-    306,
-    9
+    297,
+    0
    ],
    "rotation": 0,
    "view": "full"
@@ -26,21 +26,22 @@
    "id": "PBI1",
    "board": "boards/pbit2.board.json",
    "position": [
-    702,
-    0
+    774,
+    -27
    ],
    "rotation": 0,
-   "view": "full"
+   "view": "simple",
+   "variant": "v1"
   },
   {
    "id": "PBI2",
    "board": "boards/pbit2.board.json",
    "position": [
-    -90,
-    0
+    0,
+    -9
    ],
    "rotation": 0,
-   "view": "full"
+   "view": "simple"
   }
  ],
  "links": [
@@ -59,6 +60,30 @@
   {
    "from": "PBI1.USB5V",
    "to": "ESP.5V"
+  },
+  {
+   "from": "PBI2.TH1",
+   "to": "ESP.IO25"
+  },
+  {
+   "from": "PBI2.OUT'1",
+   "to": "LIN1.IN1"
+  },
+  {
+   "from": "PBI2.OUT1",
+   "to": "ESP.IO34"
+  },
+  {
+   "from": "PBI1.OUT2",
+   "to": "ESP.IO35"
+  },
+  {
+   "from": "PBI1.TH2",
+   "to": "ESP.IO26"
+  },
+  {
+   "from": "LIN1.OUT1",
+   "to": "PBI1.IN2"
   }
  ],
  "ground": [

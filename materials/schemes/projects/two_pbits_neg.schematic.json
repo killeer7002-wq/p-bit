@@ -1,0 +1,92 @@
+{
+ "format": "pbit-schematic/2",
+ "name": "Отрицательная связь между 2.1 и 1.2",
+ "instances": [
+  {
+   "id": "ESP",
+   "board": "boards/esp32.board.json",
+   "position": [
+    297,
+    0
+   ],
+   "rotation": 0,
+   "view": "full"
+  },
+  {
+   "id": "LIN1",
+   "board": "boards/links.json",
+   "position": [
+    -90,
+    -414
+   ],
+   "rotation": 270,
+   "view": "full"
+  },
+  {
+   "id": "PBI1",
+   "board": "boards/pbit2.board.json",
+   "position": [
+    774,
+    -27
+   ],
+   "rotation": 0,
+   "view": "simple",
+   "variant": "neg2"
+  },
+  {
+   "id": "PBI2",
+   "board": "boards/pbit2.board.json",
+   "position": [
+    0,
+    -9
+   ],
+   "rotation": 0,
+   "view": "simple"
+  }
+ ],
+ "links": [
+  {
+   "from": "PBI1.GND",
+   "to": "ESP.GND"
+  },
+  {
+   "from": "PBI2.GND",
+   "to": "ESP.GND"
+  },
+  {
+   "from": "PBI2.USB5V",
+   "to": "ESP.5V"
+  },
+  {
+   "from": "PBI1.USB5V",
+   "to": "ESP.5V"
+  },
+  {
+   "from": "PBI2.TH1",
+   "to": "ESP.IO25"
+  },
+  {
+   "from": "PBI2.OUT'1",
+   "to": "LIN1.IN1"
+  },
+  {
+   "from": "PBI2.OUT1",
+   "to": "ESP.IO34"
+  },
+  {
+   "from": "PBI1.OUT2",
+   "to": "ESP.IO35"
+  },
+  {
+   "from": "PBI1.TH2",
+   "to": "ESP.IO26"
+  },
+  {
+   "from": "LIN1.OUT1",
+   "to": "PBI1.THN2"
+  }
+ ],
+ "ground": [
+  "ESP.GND"
+ ]
+}

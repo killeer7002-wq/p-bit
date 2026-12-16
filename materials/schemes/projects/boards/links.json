@@ -4,7 +4,29 @@
  "title": "links",
  "rows": 60,
  "rails": true,
- "parts": [],
- "ports": [],
+ "parts": [
+  {
+   "id": "R1",
+   "kind": "resistor",
+   "value": "100к",
+   "pins": [
+    "b32",
+    "b30"
+   ]
+  }
+ ],
+ "ports": [
+  {
+   "name": "IN1",
+   "hole": "a30",
+   "dir": "out"
+  },
+  {
+   "name": "OUT1",
+   "hole": "a32",
+   "dir": "out",
+   "color": "#1c71d8"
+  }
+ ],
  "notes": []
 }

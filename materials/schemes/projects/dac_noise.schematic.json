@@ -1,0 +1,56 @@
+{
+ "format": "pbit-schematic/2",
+ "name": "Шум ЦАП: порог бита 1 через фильтр C5, бита 2 без C5′",
+ "instances": [
+  {
+   "id": "ESP",
+   "board": "boards/esp32.board.json",
+   "position": [
+    297,
+    0
+   ],
+   "rotation": 0,
+   "view": "full"
+  },
+  {
+   "id": "PBI1",
+   "board": "boards/pbit2.board.json",
+   "position": [
+    774,
+    -27
+   ],
+   "rotation": 0,
+   "view": "simple",
+   "variant": "nocap2"
+  }
+ ],
+ "links": [
+  {
+   "from": "PBI1.GND",
+   "to": "ESP.GND"
+  },
+  {
+   "from": "PBI1.USB5V",
+   "to": "ESP.5V"
+  },
+  {
+   "from": "PBI1.TH1",
+   "to": "ESP.IO25"
+  },
+  {
+   "from": "PBI1.OUT1",
+   "to": "ESP.IO34"
+  },
+  {
+   "from": "PBI1.TH2",
+   "to": "ESP.IO26"
+  },
+  {
+   "from": "PBI1.OUT2",
+   "to": "ESP.IO35"
+  }
+ ],
+ "ground": [
+  "ESP.GND"
+ ]
+}

@@ -11,10 +11,12 @@
   ΔV0 = V0(S=1) − V0(S=0) — сдвиг сигмоиды T, когда выход источника S стоит в 1 против 0.
   Все напряжения в мВ на выводе ЦАП (калибровка встроенным АЦП, как в bench_measure).
 
-Теория для схемы «выход S → R_c → узел порога T, ЦАП → R_s → тот же узел»:
-      ΔV0_theory = −ΔV_out · R_s' / R_c ,     R_s' = R_s + R_dac (выходное сопротивление ЦАП)
-      J_theory   = ΔV0_theory / (2·V_T)        (V_T в тех же единицах ЦАП, при этом же R_c)
-  Знак минус: высокий выход S поднимает порог T и делает T=1 реже, то есть связь антиферромагнитная.
+Теория (pbit.analysis.coupling.theory_gain), R_out — резистор, через который выход S выведен с платы (R14, 10 кОм):
+  node = "sig": выход S → (R_out + R_c) → вход шума компаратора T (+), шум приходит туда же через R_s (R10 = 10 кОм)
+      ΔV0_theory = +ΔV_out · R_s / (R_s + R_out + R_c)      связь ферромагнитная (схема two_pbits, вариант v1)
+  node = "th": выход S → (R_out + R_c) → узел порога T, ЦАП → R_s → тот же узел
+      ΔV0_theory = −ΔV_out · R_s / (R_out + R_c)            связь антиферромагнитная
+  J_theory = ΔV0_theory / (2·V_T), V_T в тех же единицах ЦАП и при том же R_c.
 
 Свободная пара (оба бита переключаются сами) у точки h = 0:
       J_eff = ¼·ln(P11·P00 / (P10·P01))   (лог-отношение шансов, верно при любых ⟨m⟩)
@@ -49,8 +51,10 @@ def set_codes(b, lab, code, other_code):
 
 # ---------------------------------------------------------------- съём
 PLANS = {
-    "quick": dict(cal_n=300, clamp_N=30000, free_reps=1, free_N=100000, caps=1, cond_N=20000, cond_dt=10000, grid=False),
-    "full": dict(cal_n=1000, clamp_N=50000, free_reps=3, free_N=200000, caps=2, cond_N=50000, cond_dt=10000, grid=True),
+    "quick": dict(cal_n=300, clamp_N=30000, free_reps=1, free_N=100000, caps=1, cond_N=20000, cond_dt=10000, grid=False,
+                  joint_N=200000),
+    "full": dict(cal_n=1000, clamp_N=50000, free_reps=3, free_N=200000, caps=2, cond_N=50000, cond_dt=10000, grid=True,
+                 joint_N=400000),
 }
 
 
@@ -137,6 +141,14 @@ def measure_pair(b, D, mode, meta, log=print):
         c["name"] = name
         caps.append(c)
     save(D, "captures", caps)
+    # совместные состояния обоих битов, почти независимые отсчёты (Δt = 50 мкс ≈ 5τ): 400 000 пар за 20 с.
+    # Оба бита читаются одним чтением регистра, так что пара (A, B) — строго одновременная.
+    jc = b.cap(P["joint_N"], 50000)
+    np.save(os.path.join(D, "joint_dt50us_a.npy"), jc.pop("a_bits"))
+    np.save(os.path.join(D, "joint_dt50us_b.npy"), jc.pop("b_bits"))
+    jc["name"] = "joint_dt50us"
+    save(D, "joint", jc)
+    log(f"  записано {jc['N']} совместных состояний (A,B) с шагом 50 мкс")
 
     log("5/6 условные сигмоиды: мишень развёртывается, источник свободен у своей h≈0")
     cond = {}

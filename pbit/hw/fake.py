@@ -14,10 +14,11 @@ class FakeBench:
     с конечным τ, где запаздывание возникает само.
     """
 
-    def __init__(self, R_c, R_s=10e3, direction="AB", vswing=3500.0, V0=(1639., 1645.), VT=(89., 79.),
+    def __init__(self, R_c, R_s=10e3, R_out=0.0, node="th", direction="AB", vswing=3500.0, V0=(1639., 1645.), VT=(89., 79.),
                  J_par=-0.09, eta=0.6, tau_us=10.0, seed=1):
         self.rng = np.random.default_rng(seed)
-        self.k = 0.0 if math.isinf(R_c) else R_s / R_c
+        from pbit.analysis.coupling import theory_gain
+        self.k = theory_gain(dict(R_s=R_s, R_c=R_c, R_out=R_out, node=node))      # ΔV0 / ΔV_out со знаком
         self.dir = direction
         self.vs = vswing
         self.V0, self.VT = np.array(V0), np.array(VT)
@@ -32,7 +33,7 @@ class FakeBench:
 
     def _shift(self, tgt):     # сдвиг V0 мишени (мВ ЦАП) при выходе источника = 1 относительно 0
         linked = self.dir == "both" or self.dir == ("AB" if tgt == 1 else "BA")
-        return -self.k * self.vs if linked else 0.0
+        return self.k * self.vs if linked else 0.0
 
     def _p1(self, tgt, v, s_state, eta=1.0):
         d = self._shift(tgt) * eta
@@ -89,6 +90,12 @@ class FakeBench:
 
     def cap(self, N, dt_ns):
         dt_us = max(dt_ns, 150) / 1000
+        if dt_us >= 2 * self.tau:
+            # шаг много больше τ: отсчёты независимы, берём их из того же распределения, что и meas
+            P = self._stationary(self.eta).ravel()
+            s = self.rng.choice(4, size=N, p=P / P.sum())          # 0: A0B0, 1: A0B1, 2: A1B0, 3: A1B1
+            return dict(a=self.a, b=self.b_, N=N, dt_ns=dt_ns, cyc=int(N * dt_us * 240), late=0, e1=0, e2=0, glitch=0,
+                        a_bits=(s >= 2).astype(np.uint8), b_bits=(s % 2).astype(np.uint8))
         pu = dt_us / self.tau
         va, vb = self._mv(self.a), self._mv(self.b_)
         pA = [self._p1(0, va, s) for s in (0, 1)]

@@ -7,30 +7,6 @@
  "description": "ESP32 стоит выводами в столбцах c и h; GPIO выведены в столбец a, питание — на шины.",
  "parts": [
   {
-   "id": "ESP1",
-   "kind": "esp32",
-   "preset": "esp32_devkit_30w",
-   "pin1": "b30"
-  },
-  {
-   "id": "ESP2",
-   "kind": "esp32",
-   "preset": "esp32_devkit_30w",
-   "pin1": "b30"
-  },
-  {
-   "id": "ESP3",
-   "kind": "esp32",
-   "preset": "esp32_devkit_30w",
-   "pin1": "b28"
-  },
-  {
-   "id": "ESP4",
-   "kind": "esp32",
-   "preset": "esp32_devkit_30w",
-   "pin1": "b27"
-  },
-  {
    "id": "J1",
    "kind": "wire",
    "pins": [
@@ -73,32 +49,8 @@
    "kind": "source",
    "value": "12В",
    "pins": [
-    "h2",
-    "i1"
-   ]
-  },
-  {
-   "id": "J3",
-   "kind": "wire",
-   "pins": [
-    "a2",
+    "R-2",
     "L-2"
-   ]
-  },
-  {
-   "id": "J2",
-   "kind": "wire",
-   "pins": [
-    "e2",
-    "f2"
-   ]
-  },
-  {
-   "id": "J7",
-   "kind": "wire",
-   "pins": [
-    "j1",
-    "R-1"
    ]
   }
  ],
@@ -148,7 +100,7 @@
   },
   {
    "name": "3V3",
-   "hole": "R+2",
+   "hole": "R+1",
    "dir": "power"
   },
   {

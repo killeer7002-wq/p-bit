@@ -5,4 +5,7 @@
 #                     в копию среды она не попадает
 #   ! ПУТЬ            не копировать в среду
 data@real <- data
+materials@real <- materials
 tools@real <- tools
+pbit@real <- pbit
+docs@real <- docs
