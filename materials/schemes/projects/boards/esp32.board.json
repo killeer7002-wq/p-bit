@@ -7,69 +7,105 @@
  "description": "ESP32 стоит выводами в столбцах c и h; GPIO выведены в столбец a, питание — на шины.",
  "parts": [
   {
-   "id": "ESP",
+   "id": "ESP1",
    "kind": "esp32",
-   "preset": "esp32_devkit_30",
-   "pin1": "c3",
-   "right_col": "h"
+   "preset": "esp32_devkit_30w",
+   "pin1": "b30"
+  },
+  {
+   "id": "ESP2",
+   "kind": "esp32",
+   "preset": "esp32_devkit_30w",
+   "pin1": "b30"
+  },
+  {
+   "id": "ESP3",
+   "kind": "esp32",
+   "preset": "esp32_devkit_30w",
+   "pin1": "b28"
+  },
+  {
+   "id": "ESP4",
+   "kind": "esp32",
+   "preset": "esp32_devkit_30w",
+   "pin1": "b27"
   },
   {
    "id": "J1",
    "kind": "wire",
    "pins": [
-    "a16",
-    "L-16"
-   ],
-   "label": "GND"
+    "i10",
+    "i30"
+   ]
   },
   {
-   "id": "J2",
-   "kind": "wire",
-   "pins": [
-    "a17",
-    "L+17"
-   ],
-   "label": "VIN 5 В"
-  },
-  {
-   "id": "J3",
-   "kind": "wire",
-   "pins": [
-    "j17",
-    "R+17"
-   ],
-   "label": "3V3"
+   "id": "ESP5",
+   "kind": "esp32",
+   "preset": "esp32_devkit_30w",
+   "pin1": "b16"
   },
   {
    "id": "J4",
    "kind": "wire",
    "pins": [
-    "L-20",
-    "R-20"
+    "j10",
+    "R+10"
    ]
-  },
-  {
-   "id": "BAT",
-   "kind": "source",
-   "pins": [
-    "a19",
-    "b20"
-   ],
-   "value": "9,3 В"
   },
   {
    "id": "J5",
    "kind": "wire",
    "pins": [
-    "a20",
-    "L-19"
+    "a30",
+    "L+30"
+   ]
+  },
+  {
+   "id": "J6",
+   "kind": "wire",
+   "pins": [
+    "a29",
+    "L-29"
+   ]
+  },
+  {
+   "id": "BAT1",
+   "kind": "source",
+   "value": "12В",
+   "pins": [
+    "h2",
+    "i1"
+   ]
+  },
+  {
+   "id": "J3",
+   "kind": "wire",
+   "pins": [
+    "a2",
+    "L-2"
+   ]
+  },
+  {
+   "id": "J2",
+   "kind": "wire",
+   "pins": [
+    "e2",
+    "f2"
+   ]
+  },
+  {
+   "id": "J7",
+   "kind": "wire",
+   "pins": [
+    "j1",
+    "R-1"
    ]
   }
  ],
  "ports": [
   {
    "name": "IO34",
-   "hole": "a6",
+   "hole": "a19",
    "dir": "in",
    "control": true,
    "note": "АЦП: выход p-бита 1",
@@ -77,7 +113,7 @@
   },
   {
    "name": "IO35",
-   "hole": "a7",
+   "hole": "a20",
    "dir": "in",
    "control": true,
    "note": "АЦП: выход p-бита 2",
@@ -85,7 +121,7 @@
   },
   {
    "name": "IO25",
-   "hole": "a10",
+   "hole": "a23",
    "dir": "out",
    "control": true,
    "note": "ЦАП 1: порог",
@@ -93,7 +129,7 @@
   },
   {
    "name": "IO26",
-   "hole": "a11",
+   "hole": "a24",
    "dir": "out",
    "control": true,
    "note": "ЦАП 2: порог",
@@ -101,12 +137,12 @@
   },
   {
    "name": "GND",
-   "hole": "L-2",
+   "hole": "L-1",
    "dir": "gnd"
   },
   {
    "name": "5V",
-   "hole": "L+2",
+   "hole": "L+4",
    "dir": "power",
    "note": "VIN = 5 В USB"
   },
@@ -117,7 +153,7 @@
   },
   {
    "name": "V9",
-   "hole": "e19",
+   "hole": "R-6",
    "dir": "power",
    "note": "+9,3 В от источника"
   }
