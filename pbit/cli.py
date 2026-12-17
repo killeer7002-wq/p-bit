@@ -153,12 +153,10 @@ def coupling_finish(D, save, ex):
     import warnings
     warnings.filterwarnings("ignore")
     print("анализ...", flush=True)
-    coupling.analyze_pair(D)
+    R = coupling.analyze_pair(D)
     row = coupling.summary_row(D, ROOT)
     print()
-    registry.print_rows([row], cols=("run", "R_c", "dir", "J_clamp_BA", "J_theory_BA", "J_clamp_AB", "J_theory_AB",
-                                     "J_eff", "dJ_eff", "J_inst", "eta", "xc_peak_lag_us",
-                                     "J_eff_lag", "dJ_eff_lag", "J_lag_gain", "dJ_lag_gain"))
+    print(coupling.format_pair_summary(R))     # столбиком: широкая строка таблицы переносилась в терминале
     res = checks.for_coupling_run(row)
     print()
     checks.report(res)
@@ -216,8 +214,10 @@ def cmd_couple_summary(a, ex):
         sys.exit("Нет прогонов связи с results.json")
     out = os.path.abspath(a.dir) if a.dir else COUPLING_RUNS
     res = coupling.summarize_runs(dirs, os.path.join(out, "summary_J_vs_R.png"), os.path.join(out, "summary.md"))
-    registry.print_rows([coupling.summary_row(d, ROOT) for d in dirs],
-                        cols=("run", "R_c", "dir", "J_clamp_BA", "J_theory_BA", "J_clamp_AB", "J_eff", "dJ_eff", "J_inst", "eta"))
+    rows = [dict(coupling.summary_row(d, ROOT)) for d in dirs]
+    for r in rows:
+        r["run"] = r["run"][:15]                   # дата и время, чтобы строка влезала в терминал
+    registry.print_rows(rows, cols=("run", "R_c", "node", "J_clamp_BA", "J_theory_BA", "J_eff", "eta"))
     for tgt, r in (res or {}).items():
         print(f"мишень {tgt}: ΔV0 = ({r['slope_mV']:+.0f} ± {r['dslope']:.0f}) мВ · g {r['offset_mV']:+.1f} мВ"
               + (f", эффективный размах / измеренный = {r['ratio_to_vswing']:.3f}" if r.get("ratio_to_vswing") else ""))

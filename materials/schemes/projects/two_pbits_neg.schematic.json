@@ -26,22 +26,21 @@
    "id": "PBI1",
    "board": "boards/pbit2.board.json",
    "position": [
-    774,
-    -27
+    720,
+    0
    ],
    "rotation": 0,
-   "view": "simple",
-   "variant": "neg2"
+   "view": "full"
   },
   {
    "id": "PBI2",
    "board": "boards/pbit2.board.json",
    "position": [
-    0,
+    -117,
     -9
    ],
    "rotation": 0,
-   "view": "simple"
+   "view": "full"
   }
  ],
  "links": [
@@ -84,6 +83,30 @@
   {
    "from": "LIN1.OUT1",
    "to": "PBI1.THN2"
+  },
+  {
+   "from": "PBI1.V9_1",
+   "to": "ESP.V9"
+  },
+  {
+   "from": "PBI1.V9_2",
+   "to": "ESP.V9"
+  },
+  {
+   "from": "PBI1.3V3",
+   "to": "ESP.3V3"
+  },
+  {
+   "from": "PBI2.V9_1",
+   "to": "ESP.V9"
+  },
+  {
+   "from": "PBI2.V9_2",
+   "to": "ESP.V9"
+  },
+  {
+   "from": "PBI2.3V3",
+   "to": "ESP.3V3"
   }
  ],
  "ground": [

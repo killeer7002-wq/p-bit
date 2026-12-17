@@ -14,6 +14,8 @@ class FakeBench:
     с конечным τ, где запаздывание возникает само.
     """
 
+    is_fake = True          # measure_pair не пишет калибровку имитатора в data/dac_cal.json
+
     def __init__(self, R_c, R_s=10e3, R_out=0.0, node="th", direction="AB", vswing=3500.0, V0=(1639., 1645.), VT=(89., 79.),
                  J_par=-0.09, eta=0.6, tau_us=10.0, seed=1):
         self.rng = np.random.default_rng(seed)

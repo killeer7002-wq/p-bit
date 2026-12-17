@@ -6,7 +6,7 @@ import json, math, os
 import numpy as np
 
 from pbit.measure.coupling import F_CPU, KEY, other
-from pbit.util import parse_ohm, fmt_ohm, load, CalMap, v0_interp  # noqa: F401 (реэкспорт)
+from pbit.util import parse_ohm, fmt_ohm, load, CalMap, v0_interp, usable_cal  # noqa: F401 (реэкспорт)
 
 # ---------------------------------------------------------------- анализ
 def fit_tanh(x, p, N, neff_fac):
@@ -174,8 +174,12 @@ def analyze_pair(D, make_figs=True):
 
     meta, cal, clamp = load(D, "meta"), load(D, "cal"), load(D, "clamp")
     free, caps, cond, grid = load(D, "free"), load(D, "captures") or [], load(D, "cond"), load(D, "grid")
+    cal, cal_src = usable_cal(cal, D)
+    if cal_src.startswith("своя") and meta.get("cal_source"):
+        cal_src = meta["cal_source"]               # прогон уже подставил чужую калибровку при съёме
+    vd_valid = meta.get("vd_valid", cal_src.startswith("своя"))   # без C5/C5′ АЦП не видит вывод ЦАП
     cm = CalMap(cal)
-    R = {"R_c": meta.get("R_c"), "R_s": meta.get("R_s"), "dir": meta.get("dir")}
+    R = {"R_c": meta.get("R_c"), "R_s": meta.get("R_s"), "dir": meta.get("dir"), "cal_source": cal_src}
     neff_clamp = 1 + 2 * 10.0 / 1.0                    # τ≈10 мкс, шаг 1 мкс
 
     # --- зажатые сигмоиды → ΔV0, V_T, J_clamp
@@ -196,7 +200,7 @@ def analyze_pair(D, make_figs=True):
         R["clamp"][tgt] = dict(source=src, fit_src0=fits[0], fit_src1=fits[1], dV0_mV=dV0, ddV0_mV=ddV0, VT_mV=VT,
                                V0mid_mV=0.5 * (fits[0]["V0"] + fits[1]["V0"]),
                                J=dV0 / (2 * VT), dJ=ddV0 / (2 * VT),
-                               dac_pin_shift_mV=fits[1]["vd_tgt_mV"] - fits[0]["vd_tgt_mV"])
+                               dac_pin_shift_mV=(fits[1]["vd_tgt_mV"] - fits[0]["vd_tgt_mV"]) if vd_valid else None)
 
     # --- теория
     vs = meta.get("vswing_mV")
@@ -323,7 +327,7 @@ def analyze_pair(D, make_figs=True):
 def figs_pair(D, R, plt):
     F = os.path.join(D, "fig"); os.makedirs(F, exist_ok=True)
     clamp, cal = load(D, "clamp"), load(D, "cal")
-    cm = CalMap(cal)
+    cm = CalMap(usable_cal(cal, D)[0])
     fig, ax = plt.subplots(1, 2, figsize=(11, 4))
     for i, tgt in enumerate("BA"):
         src = other(tgt)
@@ -437,6 +441,7 @@ def write_report_pair(D, meta, R):
          f"R_s = {fmt_ohm(meta.get('R_s'))}, R_out = {fmt_ohm(meta.get('R_out'))}, узел {meta.get('node', 'th')}, "
          f"направление {meta.get('dir')}, размах выхода "
          f"{meta.get('vswing_mV') or '?'} мВ. Режим {meta.get('mode')}. {meta.get('note', '')}", "",
+         f"Калибровка ЦАП: {R.get('cal_source', 'своя (vd)')}.", "",
          "| мишень ← источник | ΔV0 зажатый, мВ | V_T, мВ | J зажатый | J теория | ΔV0 условный, мВ | условный / зажатый | сдвиг вывода ЦАП, мВ |",
          "|---|---|---|---|---|---|---|---|"]
     for tgt in "BA":
@@ -444,9 +449,12 @@ def write_report_pair(D, meta, R):
         L.append(f"| {tgt} ← {c['source']} | {c['dV0_mV']:+.1f} ± {c['ddV0_mV']:.1f} | {c['VT_mV']:.1f} | "
                  f"{c['J']:+.3f} ± {c['dJ']:.3f} | {('%+.3f' % th['J']) if th else '—'} | "
                  f"{('%+.1f' % cd['dV0_mV']) if 'dV0_mV' in cd else '—'} | "
-                 f"{('%.2f' % cd['ratio_to_clamp']) if 'ratio_to_clamp' in cd else '—'} | {c['dac_pin_shift_mV']:+.1f} |")
+                 f"{('%.2f' % cd['ratio_to_clamp']) if 'ratio_to_clamp' in cd else '—'} | {('%+.1f' % c['dac_pin_shift_mV']) if c.get('dac_pin_shift_mV') is not None else '—'} |")
     if "free" in R:
         f, im = R["free"], R["inst_model"]
+        if max(abs(f["mA"]), abs(f["mB"])) > 0.6:
+            L += ["", f"**ВНИМАНИЕ: рабочая точка не у h≈0 (⟨m_A⟩ = {f['mA']:+.3f}, ⟨m_B⟩ = {f['mB']:+.3f}). "
+                  "J_eff = ¼ ln(P11·P00/P10·P01) от смещения не зависит, но ошибка растёт; если |⟨m⟩| > 0.95, величины ниже недостоверны.**"]
         L += ["", "Свободная пара у h≈0 (Δt = 50 мкс):", "",
               f"- ⟨m_A⟩ = {f['mA']:+.3f}, ⟨m_B⟩ = {f['mB']:+.3f}, ρ = {f['rho']:+.4f} ± {f['drho']:.4f}, "
               f"artanh ρ = {f['atanh_rho']:+.4f}",
@@ -601,3 +609,35 @@ def summarize_runs(dirs, out_png, out_md):
     return res
 
 
+
+
+def format_pair_summary(R):
+    """Короткая сводка прогона для терминала: по строке на величину, без широких таблиц."""
+    L = [f"Калибровка ЦАП: {R.get('cal_source', 'своя (vd)')}", "",
+         "Зажатые сигмоиды (источник стоит в 1, потом в 0):"]
+    for tgt in "BA":
+        c = R["clamp"][tgt]; th = (R.get("theory") or {}).get(tgt)
+        L.append(f"  {tgt} ← {c['source']}:  ΔV0 = {c['dV0_mV']:+7.1f} ± {c['ddV0_mV']:.1f} мВ   V_T = {c['VT_mV']:5.1f} мВ")
+        L.append(f"           J = {c['J']:+.3f} ± {c['dJ']:.3f}   теория {('%+.3f' % th['J']) if th else '—'}")
+    f = R.get("free")
+    if f:
+        L += ["", f"Свободная пара: ⟨m_A⟩ = {f['mA']:+.3f}, ⟨m_B⟩ = {f['mB']:+.3f}"]
+        if max(abs(f["mA"]), abs(f["mB"])) > 0.6:
+            L.append("  ВНИМАНИЕ: рабочая точка не у h≈0" + (" — величины ниже недостоверны, перемерить"
+                     if max(abs(f["mA"]), abs(f["mB"])) > 0.95 else ": J_eff верен, но ошибка больше"))
+        L.append(f"  J_eff  = {f['J_eff']:+.4f} ± {f['dJ_eff']:.4f}")
+        if "inst_model" in R:
+            eta = R.get("eta")
+            L.append(f"  J_inst = {R['inst_model']['J_eff']:+.4f}   η = J_eff/J_inst = {('%.2f' % eta) if eta is not None else '—'}")
+    if "joint" in R:
+        j = R["joint"]
+        L.append(f"  по {j['N']} совместным отсчётам: J_eff = {j['J_eff']:+.4f} ± {j['dJ_eff']:.4f}")
+    if "xcorr" in R:
+        L.append(f"  пик взаимной корреляции при сдвиге {R['xcorr']['peak_lag_us']:+.1f} мкс")
+    if "lagJ" in R:
+        g = R["lagJ"]
+        L.append(f"  J со сдвигом = {g['J_lag']:+.4f} ± {g['dJ_lag']:.4f}, без сдвига {g['J_0']:+.4f}, "
+                 f"выигрыш {g['diff']:+.4f} ± {g['ddiff']:.4f}")
+    if "grid" in R:
+        L.append(f"  сетка 5×5: J = {R['grid']['J_mean']:+.4f}, χ²/ndf = {R['grid']['chi2_ndf']:.2f}")
+    return "\n".join(L)

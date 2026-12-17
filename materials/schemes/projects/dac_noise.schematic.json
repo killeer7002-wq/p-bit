@@ -21,7 +21,7 @@
    ],
    "rotation": 0,
    "view": "simple",
-   "variant": "nocap2"
+   "variant": "cap1"
   }
  ],
  "links": [
@@ -48,6 +48,18 @@
   {
    "from": "PBI1.OUT2",
    "to": "ESP.IO35"
+  },
+  {
+   "from": "PBI1.V9_1",
+   "to": "ESP.V9"
+  },
+  {
+   "from": "PBI1.V9_2",
+   "to": "ESP.V9"
+  },
+  {
+   "from": "PBI1.3V3",
+   "to": "ESP.3V3"
   }
  ],
  "ground": [

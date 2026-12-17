@@ -87,15 +87,6 @@
    "label": "база"
   },
   {
-   "id": "J6",
-   "kind": "wire",
-   "pins": [
-    "g7",
-    "g16"
-   ],
-   "color": "#13808a"
-  },
-  {
    "id": "J7",
    "kind": "wire",
    "pins": [
@@ -411,15 +402,6 @@
    "value": "100н"
   },
   {
-   "id": "C5",
-   "kind": "capacitor",
-   "pins": [
-    "j15",
-    "R-15"
-   ],
-   "value": "100н"
-  },
-  {
    "id": "C6",
    "kind": "capacitor",
    "pins": [
@@ -465,17 +447,18 @@
    "value": "100н"
   },
   {
-   "id": "C5′",
-   "kind": "capacitor",
+   "id": "R10",
+   "kind": "resistor",
+   "value": "10к",
    "pins": [
-    "L-14",
-    "a14"
-   ],
-   "value": "100н"
+    "g7",
+    "g16"
+   ]
   },
   {
-   "id": "J14",
-   "kind": "wire",
+   "id": "R11",
+   "kind": "resistor",
+   "value": "10к",
    "pins": [
     "d15",
     "d20"
@@ -516,7 +499,6 @@
    "name": "OUT1",
    "hole": "f17",
    "dir": "out",
-   "control": true,
    "note": "p-бит 1 → GPIO34",
    "label_side": "right"
   },
@@ -524,7 +506,6 @@
    "name": "TH1",
    "hole": "f18",
    "dir": "in",
-   "control": true,
    "note": "порог p-бита 1 ← GPIO25",
    "label_side": "right"
   },
@@ -532,7 +513,6 @@
    "name": "TH2",
    "hole": "e17",
    "dir": "in",
-   "control": true,
    "note": "порог p-бита 2 ← GPIO26",
    "label_side": "left"
   },
@@ -540,13 +520,12 @@
    "name": "OUT2",
    "hole": "e18",
    "dir": "out",
-   "control": true,
    "note": "p-бит 2 → GPIO35",
    "label_side": "left"
   },
   {
    "name": "OUT'1",
-   "hole": "f14",
+   "hole": "j14",
    "dir": "out",
    "color": "#e01b24",
    "control": true
@@ -560,7 +539,7 @@
   },
   {
    "name": "IN1",
-   "hole": "h16",
+   "hole": "j16",
    "dir": "out",
    "color": "#1c71d8",
    "control": true,
@@ -569,12 +548,26 @@
   },
   {
    "name": "OUT'2",
-   "hole": "d13",
+   "hole": "a13",
    "dir": "out",
    "color": "#e01b24",
    "control": true,
    "note": "выход компаратора 2 напрямую, U2 вывод 1 (без R14′): источник связи от бита 2",
    "label_side": "left"
+  },
+  {
+   "name": "THN1",
+   "hole": "j15",
+   "dir": "out",
+   "color": "#26a269",
+   "control": true
+  },
+  {
+   "name": "THN2",
+   "hole": "a14",
+   "dir": "out",
+   "color": "#26a269",
+   "control": true
   }
  ],
  "notes": [
@@ -587,7 +580,7 @@
   "Детали к L+/R− проходят над соседней шиной без контакта.",
   "IN1/IN2 — неинвертирующие входы компараторов (шум): связь сюда положительная (J > 0), нужен вариант pos1/v1 (резистор вместо перемычки).",
   "OUT'1/OUT'2 — выходы компараторов до R14/R14′: от них берём связь.",
-  "C5/C5′ (100 нФ) стоят на пороговых входах: вместе с R13/R13′ это фильтр ЦАП 10к·100н ≈ 1 мс. Для отрицательной связи их снимают (варианты neg1/neg2), иначе связь усредняется за 1 мс."
+  "C5/C5′ (100 нФ на пороговых входах) сняты 16.12: проверка схемой dac_noise показала, что фильтр ЦАП не нужен (V_T бита 2 без C5′ не выросла), а для отрицательной связи он мешает (усредняет связь за 1 мс). Вернуть — вариант caps."
  ],
  "block": {
   "sides": {
@@ -598,7 +591,9 @@
    "OUT'1": "right",
    "IN2": "left",
    "IN1": "right",
-   "OUT'2": "left"
+   "OUT'2": "left",
+   "THN1": "right",
+   "THN2": "left"
   },
   "shape": "module"
  },
@@ -616,68 +611,75 @@
       "d15"
      ]
     },
-    "J14": null
-   },
-   "ports": {}
-  },
-  {
-   "id": "pos1",
-   "title": "Положительная связь 1",
-   "parts": {
-    "J6": null,
-    "R16": {
-     "id": "R16",
+    "R11": {
+     "id": "R11",
      "kind": "resistor",
      "value": "10к",
      "pins": [
       "g7",
       "g16"
      ]
-    }
-   },
-   "ports": {}
-  },
-  {
-   "id": "neg2",
-   "title": "Отрицательная связь 2 (без C5′)",
-   "parts": {
-    "C5′": null
+    },
+    "J6": null,
+    "J14": null
    },
    "ports": {
-    "THN2": {
-     "name": "THN2",
-     "hole": "d14",
+    "OUT'1": {
+     "name": "OUT'1",
+     "hole": "j14",
      "dir": "out",
-     "color": "#9141ac",
+     "color": "#e01b24",
+     "control": true
+    },
+    "OUT'2": {
+     "name": "OUT'2",
+     "hole": "a13",
+     "dir": "out",
+     "color": "#e01b24",
      "control": true,
-     "note": "пороговый (−) вход компаратора 2, U2 вывод 2: сюда отрицательная связь (J < 0)",
+     "note": "выход компаратора 2 напрямую, U2 вывод 1 (без R14′): источник связи от бита 2",
      "label_side": "left"
     }
    }
   },
   {
-   "id": "neg1",
-   "title": "Отрицательная связь 1 (без C5)",
+   "id": "caps",
+   "title": "С конденсаторами C5 и C5′ (как до 16.12)",
    "parts": {
-    "C5": null
-   },
-   "ports": {
-    "THN1": {
-     "name": "THN1",
-     "hole": "i15",
-     "dir": "out",
-     "color": "#9141ac",
-     "control": true,
-     "note": "пороговый (−) вход компаратора 1, U2 вывод 6: сюда отрицательная связь (J < 0)",
-     "label_side": "right"
+    "C5": {
+     "id": "C5",
+     "kind": "capacitor",
+     "pins": [
+      "j15",
+      "R-15"
+     ],
+     "value": "100н"
+    },
+    "C5′": {
+     "id": "C5′",
+     "kind": "capacitor",
+     "pins": [
+      "L-14",
+      "a14"
+     ],
+     "value": "100н"
     }
-   }
+   },
+   "ports": {}
   },
   {
-   "id": "nocap2",
-   "title": "Без C5′: порог бита 2 без фильтра ЦАП",
+   "id": "cap1",
+   "title": "C5 только у бита 1 (схема dac_noise)",
    "parts": {
-    "C5′": null
+    "C5": {
+     "id": "C5",
+     "kind": "capacitor",
+     "pins": [
+      "j15",
+      "R-15"
+     ],
+     "value": "100н"
+    }
    },
    "ports": {}
   }
